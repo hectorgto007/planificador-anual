@@ -1015,23 +1015,42 @@ function homeMusic(){
   var el=$('#hp');if(!el)return;
   function b(d,l,f,c){return h('button',{'aria-label':l,'class':c||'',click:f},s('svg',{viewBox:'0 0 32 32',width:32,height:32,'aria-hidden':'true'},s('path',{d:d})))}
   if(!sp.r){set(el,h('h2',{},'Música'),h('p',{'class':'soft',style:'margin:6px 0 12px;flex:1'},spMsg||'Conecta Spotify para ver qué suena y controlarlo desde aquí.'),h('div',{},h('button',{'class':'btn',click:spBox},'Conectar Spotify')));return}
-  set(el,h('h2',{},'Música'),track?[h('p',{'class':'tr'},track.t),h('p',{'class':'soft'},track.a),h('p',{'class':'soft',style:'font-size:14px'},track.d?'En '+track.d:'')]:h('p',{'class':'soft',style:'margin-top:6px'},spMsg||'Consultando Spotify…'),
+  set(el,h('div',{style:'display:-webkit-flex;display:flex;align-items:center'},h('h2',{style:'flex:1'},'Música'),h('button',{'class':'lnk',style:'margin:-8px -10px -8px 0',click:spOpts},'Opciones')),track?[h('p',{'class':'tr'},track.t),h('p',{'class':'soft'},track.a),h('p',{'class':'soft',style:'font-size:14px'},track.d?'En '+track.d:'')]:h('p',{'class':'soft',style:'margin-top:6px'},spMsg||'Consultando Spotify…'),
     track&&h('div',{'class':'pc'},b('M7,6 h3 v20 h-3 Z M26,6 v20 L11,16 Z','Anterior',function(){spDo('POST','/previous')}),
       track.on?b('M8,6 h6 v20 h-6 Z M18,6 h6 v20 h-6 Z','Pausar',function(){track.on=false;homeMusic();spDo('PUT','/pause')},'mainb'):b('M9,5 L27,16 L9,27 Z','Reproducir',function(){track.on=true;homeMusic();spDo('PUT','/play')},'mainb'),
       b('M22,6 h3 v20 h-3 Z M6,6 v20 L21,16 Z','Siguiente',function(){spDo('POST','/next')})));
+}
+/* La sesión se puede iniciar en otro aparato y traer aquí como código (para Safari antiguos) */
+function spCode(){
+  var ta=h('textarea',{'class':'in',readonly:true,style:'height:120px;padding:10px;word-break:break-all',value:sp.id+'.'+sp.r});
+  sp={id:sp.id};track=null;spMsg='';setJ('-spotify',sp);homeMusic();     // el permiso solo vale en un aparato a la vez
+  openBox(h('h2',{id:'boxt'},'Código para otro aparato'),h('p',{'class':'soft',style:'margin:8px 0'},'Cópialo y pégalo en el otro aparato, en Conectar Spotify → Tengo un código. Este aparato ya se ha desconectado. No compartas el código: permite controlar tu música.'),ta,
+    h('div',{'class':'acts'},h('button',{'class':'btn go',click:function(){ta.focus();ta.setSelectionRange(0,ta.value.length);var ok=false;try{ok=document.execCommand('copy')}catch(e){}toast(ok?'Copiado.':'Mantén pulsado el texto y elige Copiar.')}},'Copiar'),h('button',{'class':'btn',click:closeBox},'Cerrar')));
+}
+function spPaste(){
+  var ta=h('textarea',{'class':'in',style:'height:120px;padding:10px;word-break:break-all',autocapitalize:'off',autocorrect:'off',spellcheck:'false','aria-label':'Código de conexión'}),err=h('p',{'class':'err',role:'alert',hidden:true});
+  openBox(h('h2',{id:'boxt'},'Pega el código'),h('p',{'class':'soft',style:'margin:8px 0'},'Conecta Spotify en este panel desde el PC o el móvil, pulsa Opciones → Pasar a otro aparato y trae aquí el código.'),ta,err,
+    h('div',{'class':'acts'},h('button',{'class':'btn go',click:function(){
+      var m=/^([0-9a-f]{32})\.([\w-]{20,})$/i.exec(ta.value.replace(/\s+/g,''));if(!m){err.textContent='El código no está completo. Cópialo entero.';err.hidden=false;return}
+      sp={id:m[1],r:m[2],x:0};setJ('-spotify',sp);spMsg='';track=null;closeBox();homeMusic();spPoll()}},'Conectar'),h('button',{'class':'btn',click:closeBox},'Cancelar')));
+}
+function spOpts(){
+  openBox(h('h2',{id:'boxt'},'Spotify'),h('div',{style:'margin-top:8px'},h('button',{'class':'li',click:spCode},h('span',{'class':'tx'},'Pasar a otro aparato',h('small',{},'Para un iPad que no puede abrir la página de Spotify.'))),
+    h('button',{'class':'li',click:function(){sp={id:sp.id};track=null;spMsg='';setJ('-spotify',sp);closeBox();homeMusic()}},h('span',{'class':'tx'},'Desconectar en este aparato'))),h('div',{'class':'acts'},h('button',{'class':'btn',click:closeBox},'Cerrar')));
 }
 function spBox(){
   if(!WEB){openBox(h('h2',{id:'boxt'},'Conectar Spotify'),h('p',{style:'margin:8px 0'},'Solo se puede conectar cuando el panel está publicado en una dirección https. Abierto como archivo, Spotify no lo permite.'),h('button',{'class':'btn',click:closeBox},'Cerrar'));return}
   var id=h('input',{'class':'in',type:'text',autocomplete:'off',autocapitalize:'off',value:sp.id||''}),err=h('p',{'class':'err',hidden:true});
   openBox(h('form',{submit:function(e){e.preventDefault();var v=id.value.trim();if(!/^[0-9a-f]{32}$/i.test(v)){err.textContent='El Client ID tiene 32 letras y números.';err.hidden=false;return}spLogin(v)}},
     h('h2',{id:'boxt'},'Conectar Spotify'),h('p',{'class':'soft',style:'margin-top:8px'},'1. Entra en developer.spotify.com, en tu aplicación, y añade esta dirección en Redirect URIs:'),h('p',{style:'word-break:break-all;margin:6px 0;-webkit-user-select:text;user-select:text'},here()),h('p',{'class':'soft'},'2. Copia aquí su Client ID. No es una contraseña.'),field('Client ID',id),err,
+    h('button',{type:'button','class':'link',style:'margin:8px 0 -8px -8px',click:spPaste},'¿No te deja iniciar sesión? Tengo un código'),
     h('div',{'class':'acts'},h('button',{'class':'btn go'},'Conectar'),h('button',{type:'button','class':'btn',click:closeBox},'Cancelar'))));
 }
 (function(){  // vuelta desde Spotify
   var q={};location.search.slice(1).split('&').forEach(function(p){p=p.split('=');q[p[0]]=decodeURIComponent(p[1]||'')});
   if(!q.state||(!q.code&&!q.error))return;
   try{history.replaceState(null,'',location.pathname)}catch(e){}
-  if(q.state!==sp.st||!sp.v)return;
+  if(q.state!==sp.st||!sp.v){if(!sp.r)spMsg='Spotify ha respondido fuera del panel donde empezaste. Vuelve a ese panel o usa un código.';return}
   if(q.error){spMsg='No se ha dado permiso a Spotify.';sp={id:sp.id};setJ('-spotify',sp);return}
   spToken({grant_type:'authorization_code',code:q.code,redirect_uri:here(),code_verifier:sp.v},function(ok){if(!ok)spMsg=spMsg||'No he podido conectar con Spotify.';homeMusic();spPoll()});
 })();
